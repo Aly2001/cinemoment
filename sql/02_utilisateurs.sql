@@ -1,0 +1,7 @@
+CREATE TABLE utilisateurs (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    pseudo TEXT NOT NULL,
+    mot_de_passe_hache TEXT NOT NULL,
+    cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);

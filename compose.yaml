@@ -1,0 +1,11 @@
+services:
+  base:
+    image: postgres:17
+    env_file: .env
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - donnees_pg:/var/lib/postgresql/data
+
+volumes:
+  donnees_pg:
