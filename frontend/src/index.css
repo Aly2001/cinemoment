@@ -1,0 +1,37 @@
+body { margin: 0; background: #14161b; color: #f4f4f5; font-family: system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 20px; }
+input { padding: 12px; font: inherit; border: 1px solid #71717a; border-radius: 8px; background: #1e2129; color: inherit; }
+button { padding: 10px 16px; font: inherit; font-weight: 600; border: 0; border-radius: 8px; background: #7a4fb5; color: white; cursor: pointer; }
+button:hover { background: #8a5fc6; }
+button:disabled { opacity: 0.6; cursor: wait; }
+:focus-visible { outline: 3px solid #c4a7f0; outline-offset: 2px; }
+.marque { font-size: 1.6rem; font-weight: 800; color: #c4a7f0; margin: 0; }
+.lien, .lien:hover { padding: 6px 0; background: none; color: #c4a7f0; }
+
+/* Catalogue */
+.barre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 28px; }
+.barre .marque { margin-right: auto; }
+.grille { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.vignette { display: flex; flex-direction: column; min-height: 220px; padding: 14px; border-radius: 10px; box-sizing: border-box; }
+.vignette h2 { font-size: 1.15rem; line-height: 1.25; margin: auto 0 8px; overflow-wrap: anywhere; }
+.vignette p { font-size: 0.8rem; margin: 0; }
+
+/* Page d'accueil */
+.accueil { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 100svh; overflow: hidden; }
+.mur { position: absolute; z-index: -2; top: -300px; left: 50%; width: max(140vw, 1400px); display: grid; gap: 16px; grid-template-columns: repeat(8, 1fr); translate: -50% 0; rotate: -10deg; transform-origin: top center; animation: defiler 60s linear infinite; }
+.accueil::after { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at center, rgb(13 14 20 / 0.92), rgb(13 14 20 / 0.62)); }
+.accueil header { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 24px clamp(20px, 6vw, 96px); }
+.message { max-width: 640px; padding: 96px 24px; text-align: center; }
+.message h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.1; margin: 0 0 16px; text-wrap: balance; }
+.message p { font-size: 1.15rem; line-height: 1.5; margin: 0 0 28px; }
+.grand { padding: 16px 28px; font-size: 1.15rem; }
+@keyframes defiler { to { transform: translateY(calc(-25% - 4px)); } }
+@media (prefers-reduced-motion: reduce) { .mur { animation: none; } }
+
+/* Connexion et inscription */
+.identification { max-width: 360px; }
+.connexion { display: grid; gap: 16px; margin-top: 48px; }
+.connexion h1 { font-size: 1.8rem; margin: 0 0 8px; }
+.connexion label { display: grid; gap: 6px; }
+.connexion small { margin-top: -8px; color: #a1a1aa; }
+.connexion p { margin: 0; color: #fca5a5; }

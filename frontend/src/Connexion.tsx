@@ -1,0 +1,77 @@
+import { useState } from 'react'
+
+function envoyerJson(route: string, donnees: object) {
+  return fetch(`/api/${route}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(donnees),
+  })
+}
+
+export function Connexion({ inscriptionAuDepart, surConnexion, surRetour }: {
+  inscriptionAuDepart: boolean
+  surConnexion: () => void
+  surRetour: () => void
+}) {
+  const [inscription, setInscription] = useState(inscriptionAuDepart)
+  const [erreur, setErreur] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const titre = inscription ? 'Créer un compte' : 'Se connecter'
+
+  async function envoyer(formulaire: FormData) {
+    const { email, pseudo, mot_de_passe } = Object.fromEntries(formulaire)
+    setErreur('')
+    setEnvoi(true)
+    try {
+      if (inscription) {
+        const creation = await envoyerJson('inscription', { email, pseudo, mot_de_passe })
+        if (creation.status === 409) return setErreur('Cet e-mail est déjà utilisé. Connecte-toi plutôt.')
+        if (creation.status === 422) return setErreur("Vérifie l'e-mail, le pseudo et le mot de passe.")
+        if (!creation.ok) return setErreur('Le serveur ne répond pas. Réessaie dans un instant.')
+      }
+      // Après une inscription réussie, on connecte directement.
+      const reponse = await envoyerJson('connexion', { email, mot_de_passe })
+      if (reponse.ok) surConnexion()
+      else if (reponse.status === 401 || reponse.status === 422) setErreur('E-mail ou mot de passe incorrect')
+      else setErreur('Le serveur ne répond pas. Réessaie dans un instant.')
+    } catch {
+      setErreur('Le serveur ne répond pas. Réessaie dans un instant.')
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  return (
+    <main className="identification">
+      <button className="lien marque" onClick={surRetour}>CinéMoment</button>
+      <form className="connexion" onSubmit={(e) => {
+        e.preventDefault()
+        envoyer(new FormData(e.currentTarget))
+      }}>
+        <h1>{titre}</h1>
+        <label>E-mail
+          <input name="email" type="email" autoComplete="email" required />
+        </label>
+        {inscription && (
+          <label>Pseudo
+            <input name="pseudo" autoComplete="nickname" minLength={2} maxLength={30} required />
+          </label>
+        )}
+        <label>Mot de passe
+          <input name="mot_de_passe" type="password" required maxLength={128}
+            minLength={inscription ? 12 : undefined}
+            autoComplete={inscription ? 'new-password' : 'current-password'} />
+        </label>
+        {inscription && <small>12 caractères minimum</small>}
+        {erreur && <p role="alert">{erreur}</p>}
+        <button disabled={envoi}>{envoi ? 'Un instant…' : titre}</button>
+        <button type="button" className="lien" onClick={() => {
+          setInscription(!inscription)
+          setErreur('')
+        }}>
+          {inscription ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? En créer un'}
+        </button>
+      </form>
+    </main>
+  )
+}
