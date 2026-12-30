@@ -11,8 +11,9 @@ export const CONTEXTES: Record<Contexte, string> = {
   seul: 'Seul', couple: 'En couple', famille: 'En famille', amis: 'Entre amis',
 }
 
-function aujourdhui() {
+function dateIlYA(jours: number) {
   const d = new Date()
+  d.setDate(d.getDate() - jours)
   const deuxChiffres = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${deuxChiffres(d.getMonth() + 1)}-${deuxChiffres(d.getDate())}`
 }
@@ -20,28 +21,31 @@ function aujourdhui() {
 export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surChangement, surExpiration }: {
   film: Film
   notesDuFilm: MaNote[]
-  contexteAuDepart: Contexte
+  contexteAuDepart?: Contexte
   surFermer: () => void
   surChangement: () => void
   surExpiration: () => void
 }) {
   const fenetre = useRef<HTMLDialogElement>(null)
   const depart = notesDuFilm.find((n) => n.contexte === contexteAuDepart)
-  const [contexte, setContexte] = useState<Contexte>(contexteAuDepart)
+  const [contexte, setContexte] = useState<Contexte | null>(contexteAuDepart ?? null)
   const [note, setNote] = useState(depart?.note ?? 0)
-  const [vuLe, setVuLe] = useState(depart?.vu_le ?? aujourdhui())
+  const [vuLe, setVuLe] = useState(depart?.vu_le ?? '')
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const existante = notesDuFilm.find((n) => n.contexte === contexte)
 
   useEffect(() => { fenetre.current?.showModal() }, [])
 
+  // Rien n'est rempli d'avance : une valeur par défaut créerait un faux contexte.
   // Une note par contexte : changer de contexte affiche l'autre case du tenseur.
   function choisirContexte(nouveau: Contexte) {
     const deja = notesDuFilm.find((n) => n.contexte === nouveau)
     setContexte(nouveau)
-    setNote(deja?.note ?? 0)
-    setVuLe(deja?.vu_le ?? aujourdhui())
+    if (deja || existante) {
+      setNote(deja?.note ?? 0)
+      setVuLe(deja?.vu_le ?? '')
+    }
     setErreur('')
   }
 
@@ -61,7 +65,9 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
   }
 
   function enregistrer() {
+    if (!contexte) return setErreur("Dis avec qui tu l'as vu.")
     if (!note) return setErreur('Choisis une note de 1 à 5 étoiles.')
+    if (!vuLe) return setErreur('Choisis le jour où tu as vu le film.')
     envoyer('notes', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -71,7 +77,7 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
 
   return (
     <dialog ref={fenetre} className="notation" aria-labelledby="titre-notation" onClose={surFermer}>
-      <form onSubmit={(e) => { e.preventDefault(); enregistrer() }}>
+      <form onChange={() => setErreur('')} onSubmit={(e) => { e.preventDefault(); enregistrer() }}>
         <div>
           <h2 id="titre-notation">{titreLisible(film.titre)}</h2>
           <p className="discret">{film.annee}</p>
@@ -102,9 +108,20 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
           </div>
         </fieldset>
 
-        <label className="date">Vu le
-          <input type="date" value={vuLe} max={aujourdhui()} required onChange={(e) => setVuLe(e.target.value)} />
-        </label>
+        <fieldset>
+          <legend>Quel jour l'as-tu vu ?</legend>
+          <div className="choix">
+            {[["Aujourd'hui", 0], ['Hier', 1]].map(([nom, jours]) => (
+              <label key={nom}>
+                <input type="radio" name="raccourci" checked={vuLe === dateIlYA(Number(jours))}
+                  onChange={() => setVuLe(dateIlYA(Number(jours)))} />
+                <span>{nom}</span>
+              </label>
+            ))}
+            <input type="date" aria-label="Autre date" value={vuLe} max={dateIlYA(0)}
+              onChange={(e) => setVuLe(e.target.value)} />
+          </div>
+        </fieldset>
 
         {erreur && <p role="alert">{erreur}</p>}
         <div className="actions">

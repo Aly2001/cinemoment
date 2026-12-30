@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Admin } from './Admin'
 import { Mur } from './Mur'
 import { CONTEXTES, Notation, type Contexte, type MaNote } from './Notation'
+import { PourToi } from './PourToi'
 import { GENRES, Vignette, type Film } from './Vignette'
 
 const PAR_PAGE = 36
@@ -22,14 +23,14 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
   surSortie: () => void
   surExpiration: () => void
 }) {
-  const [onglet, setOnglet] = useState<'films' | 'notes' | 'admin'>('films')
+  const [onglet, setOnglet] = useState<'pourtoi' | 'films' | 'notes' | 'admin'>('pourtoi')
   const [recherche, setRecherche] = useState('')
   const [genre, setGenre] = useState('')
   const [films, setFilms] = useState<Film[]>([])
   const [etat, setEtat] = useState<'chargement' | 'pret' | 'erreur'>('chargement')
   const [resteDesFilms, setResteDesFilms] = useState(false)
   const [notes, setNotes] = useState<MaNote[]>([])
-  const [choisi, setChoisi] = useState<{ film: Film; contexte: Contexte } | null>(null)
+  const [choisi, setChoisi] = useState<{ film: Film; contexte?: Contexte } | null>(null)
   const filtre = useRef('')
 
   const chargerNotes = useCallback(async () => {
@@ -77,7 +78,7 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
 
   function ouvrir(film: Film) {
     const derniere = notes.find((n) => n.film_id === film.id)
-    setChoisi({ film, contexte: derniere?.contexte ?? 'seul' })
+    setChoisi({ film, contexte: derniere?.contexte })
   }
 
   const filmsNotes = new Set(notes.map((n) => n.film_id)).size
@@ -87,14 +88,17 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
       <header className="barre">
         <span className="marque">CinéMoment</span>
         <nav aria-label="Pages">
+          <button aria-current={onglet === 'pourtoi' ? 'page' : undefined} onClick={() => setOnglet('pourtoi')}>Pour toi</button>
           <button aria-current={onglet === 'films' ? 'page' : undefined} onClick={() => setOnglet('films')}>Films</button>
           <button aria-current={onglet === 'notes' ? 'page' : undefined} onClick={() => setOnglet('notes')}>Mes notes</button>
-          {estAdmin && <button aria-current={onglet === 'admin' ? 'page' : undefined} onClick={() => setOnglet('admin')}>Administration</button>}
+          {estAdmin && <button aria-current={onglet === 'admin' ? 'page' : undefined} onClick={() => setOnglet('admin')}>Admin</button>}
         </nav>
         <button className="secondaire" onClick={surSortie}>Se déconnecter</button>
       </header>
 
-      {onglet === 'admin' ? <Admin surExpiration={surExpiration} /> : onglet === 'films' ? (
+      {onglet === 'pourtoi' ? (
+        <PourToi pseudo={pseudo} notes={notes} surFilm={ouvrir} surCatalogue={() => setOnglet('films')} surExpiration={surExpiration} />
+      ) : onglet === 'admin' ? <Admin surExpiration={surExpiration} /> : onglet === 'films' ? (
         <main>
           <section className="bandeau decor">
             <Mur films={decor} />

@@ -101,12 +101,12 @@ export function Admin({ surExpiration }: { surExpiration: () => void }) {
         </div>
         <div className="defilant">
           <table>
-            <thead><tr><th>Pseudo</th><th>E-mail</th><th>Inscription</th><th className="droite">Notes</th></tr></thead>
+            <thead><tr><th>Pseudo</th>{emailsVisibles && <th>E-mail</th>}<th>Inscription</th><th className="droite">Notes</th></tr></thead>
             <tbody>
               {stats.utilisateurs.map((u) => (
                 <tr key={u.id}>
                   <td>{u.pseudo}{u.est_admin && <span className="discret"> (admin)</span>}</td>
-                  <td>{emailsVisibles ? u.email : '••••••••'}</td>
+                  {emailsVisibles && <td>{u.email}</td>}
                   <td>{new Date(u.cree_le).toLocaleDateString('fr-FR')}</td>
                   <td className="droite">{nombre(u.notes)}</td>
                 </tr>

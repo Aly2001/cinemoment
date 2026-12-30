@@ -25,12 +25,14 @@ export const GENRES: Record<string, string> = {
 }
 
 export function titreLisible(titre: string) {
-  return titre.replace(/^(.*), (The|A|An)$/, '$2 $1')
+  // On retire les titres secondaires entre parenthèses, puis on remet l'article devant.
+  return titre.replace(/( \([^()]*\))+$/, '').replace(/^(.*), (The|A|An)$/, '$2 $1')
 }
 
-export function Vignette({ film, note, surClic }: {
+export function Vignette({ film, note, prevue, surClic }: {
   film: Film
   note?: number
+  prevue?: number
   surClic?: () => void
 }) {
   const genres = film.genres.split('|')
@@ -41,6 +43,7 @@ export function Vignette({ film, note, surClic }: {
       <span className="haut">
         <span>{film.annee}</span>
         {note !== undefined && <span className="badge" aria-label={`Ta note : ${note} sur 5`}>★ {note}</span>}
+        {prevue !== undefined && <span className="badge" aria-label={`Note prévue : ${prevue.toFixed(1)} sur 5`}>≈ {prevue.toFixed(1).replace('.', ',')}</span>}
       </span>
       <strong>{titre}</strong>
       <span className="genres">{genres.map((g) => GENRES[g] ?? g).join(' · ')}</span>

@@ -4,6 +4,7 @@ from argon2 import PasswordHasher
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
+from backend.recommandation import charger_modele, recommander
 from pydantic import BaseModel, EmailStr, Field
 import secrets
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
@@ -178,3 +179,22 @@ def statistiques(admin: dict = Depends(exiger_admin)):
             "GROUP BY u.id ORDER BY u.cree_le DESC LIMIT 200").fetchall()
     return {"totaux": totaux, "par_note": par_note, "par_contexte": par_contexte,
             "par_jour": par_jour, "films": films, "utilisateurs": utilisateurs}
+
+@app.get("/recommandations")
+def lister_recommandations(jour: int = Query(ge=0, le=6),
+                           compte: dict = Depends(qui_suis_je)):
+    try:
+        modele = charger_modele()
+    except FileNotFoundError:
+        raise HTTPException(503, "Lance d'abord modeles/exporter_biais.py")
+    with connecter() as connexion:
+        notes = connexion.execute(
+            "SELECT film_id, vu_le, note FROM notes WHERE utilisateur_id = %s",
+            (compte["id"],)).fetchall()
+        resultat = recommander(modele, notes, jour)
+        fiches = {f["id"]: f for f in connexion.execute(
+            "SELECT * FROM films WHERE id = ANY(%s)",
+            ([f["id"] for f in resultat["films"]],)).fetchall()}
+    resultat["films"] = [fiches[f["id"]] | f for f in resultat["films"]
+                         if f["id"] in fiches]
+    return resultat
