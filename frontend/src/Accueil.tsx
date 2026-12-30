@@ -1,17 +1,13 @@
-import { Vignette, type Film } from './Vignette'
+import { Mur } from './Mur'
+import type { Film } from './Vignette'
 
 export function Accueil({ films, surEntrer }: {
   films: Film[]
   surEntrer: (inscription: boolean) => void
 }) {
-  // Les films sont répétés 4 fois : le défilement semble infini.
-  const mur = [...films, ...films, ...films, ...films]
-
   return (
     <section className="accueil">
-      <div className="mur" aria-hidden="true">
-        {mur.map((f, n) => <Vignette key={n} film={f} />)}
-      </div>
+      <Mur films={films} />
       <header>
         <span className="marque">CinéMoment</span>
         <button onClick={() => surEntrer(false)}>S'identifier</button>

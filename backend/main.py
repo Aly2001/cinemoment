@@ -8,7 +8,9 @@ from pydantic import BaseModel, EmailStr, Field
 import secrets
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 import hashlib
-from fastapi import Cookie, Response
+from datetime import date, timedelta
+from typing import Literal
+from fastapi import Cookie, Depends, Response
 load_dotenv()
 app = FastAPI(title="CinéMoment")
 hacheur = PasswordHasher()
@@ -21,10 +23,18 @@ def connecter():
                            row_factory=dict_row)
 
 @app.get("/films")
-def lister_films(limite: int = Query(20, ge=1, le=100)):
+def lister_films(limite: int = Query(20, ge=1, le=100),
+                 decalage: int = Query(0, ge=0),
+                 recherche: str = Query("", max_length=100),
+                 genre: str = Query("", max_length=30)):
     with connecter() as connexion:
         return connexion.execute(
-            "SELECT * FROM films ORDER BY id LIMIT %s", (limite,)).fetchall()
+            "SELECT * FROM films "
+            "WHERE position(lower(%(recherche)s) IN lower(titre)) > 0 "
+            "AND (%(genre)s = '' OR %(genre)s = ANY(string_to_array(genres, '|'))) "
+            "ORDER BY id LIMIT %(limite)s OFFSET %(decalage)s",
+            {"recherche": recherche.strip(), "genre": genre,
+             "limite": limite, "decalage": decalage}).fetchall()
 
 class Inscription(BaseModel):
     email: EmailStr
@@ -73,7 +83,7 @@ def se_connecter(demande: Connexion, reponse: Response):
 def qui_suis_je(session: str | None = Cookie(None)):
     with connecter() as connexion:
         compte = connexion.execute(
-            "SELECT u.id, u.pseudo FROM sessions s "
+            "SELECT u.id, u.pseudo, u.est_admin FROM sessions s "
             "JOIN utilisateurs u ON u.id = s.utilisateur_id "
             "WHERE s.jeton_hache = %s AND s.expire_le > now()",
             (empreinte(session or ""),)).fetchone()
@@ -86,3 +96,85 @@ def se_deconnecter(reponse: Response, session: str | None = Cookie(None)):
         connexion.execute("DELETE FROM sessions WHERE jeton_hache = %s",
                           (empreinte(session or ""),))
     reponse.delete_cookie("session", httponly=True, secure=True, samesite="lax")
+
+Contexte = Literal["seul", "couple", "famille", "amis"]
+
+class Note(BaseModel):
+    film_id: int
+    contexte: Contexte
+    vu_le: date
+    note: int = Field(ge=1, le=5)
+
+@app.put("/notes", status_code=204)
+def noter(demande: Note, compte: dict = Depends(qui_suis_je)):
+    # Un jour de marge : le serveur et l'utilisateur peuvent avoir un fuseau different.
+    if demande.vu_le > date.today() + timedelta(days=1):
+        raise HTTPException(422, "La date est dans le futur")
+    try:
+        with connecter() as connexion:
+            connexion.execute(
+                "INSERT INTO notes (utilisateur_id, film_id, contexte, vu_le, note) "
+                "VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (utilisateur_id, film_id, contexte) "
+                "DO UPDATE SET note = EXCLUDED.note, vu_le = EXCLUDED.vu_le",
+                (compte["id"], demande.film_id, demande.contexte,
+                 demande.vu_le, demande.note))
+    except psycopg.errors.ForeignKeyViolation:
+        raise HTTPException(404, "Ce film n'existe pas")
+
+@app.get("/mes-notes")
+def lister_mes_notes(compte: dict = Depends(qui_suis_je)):
+    with connecter() as connexion:
+        return connexion.execute(
+            "SELECT n.film_id, n.contexte, n.vu_le, n.note, "
+            "f.titre, f.annee, f.genres "
+            "FROM notes n JOIN films f ON f.id = n.film_id "
+            "WHERE n.utilisateur_id = %s ORDER BY n.vu_le DESC, f.titre",
+            (compte["id"],)).fetchall()
+
+@app.delete("/notes/{film_id}/{contexte}", status_code=204)
+def retirer_note(film_id: int, contexte: Contexte,
+                 compte: dict = Depends(qui_suis_je)):
+    with connecter() as connexion:
+        connexion.execute(
+            "DELETE FROM notes WHERE utilisateur_id = %s "
+            "AND film_id = %s AND contexte = %s",
+            (compte["id"], film_id, contexte))
+
+def exiger_admin(compte: dict = Depends(qui_suis_je)):
+    if not compte["est_admin"]:
+        raise HTTPException(403, "Page réservée à l'administrateur")
+    return compte
+
+@app.get("/admin/statistiques")
+def statistiques(admin: dict = Depends(exiger_admin)):
+    with connecter() as connexion:
+        totaux = connexion.execute(
+            "SELECT (SELECT count(*) FROM utilisateurs) AS inscrits, "
+            "(SELECT count(*) FROM utilisateurs "
+            " WHERE cree_le > now() - interval '7 days') AS nouveaux, "
+            "(SELECT count(*) FROM films) AS films, "
+            "count(*) AS notes, count(DISTINCT film_id) AS films_notes, "
+            "round(avg(note), 2)::float AS moyenne FROM notes").fetchone()
+        par_note = connexion.execute(
+            "SELECT note AS cle, count(*) AS nombre FROM notes GROUP BY note").fetchall()
+        par_contexte = connexion.execute(
+            "SELECT contexte AS cle, count(*) AS nombre "
+            "FROM notes GROUP BY contexte").fetchall()
+        # Jour k du tenseur : 0 = lundi, ..., 6 = dimanche.
+        par_jour = connexion.execute(
+            "SELECT extract(isodow FROM vu_le)::int - 1 AS cle, count(*) AS nombre "
+            "FROM notes GROUP BY 1").fetchall()
+        films = connexion.execute(
+            "SELECT f.id, f.titre, f.annee, count(*) AS nombre, "
+            "round(avg(n.note), 1)::float AS moyenne "
+            "FROM notes n JOIN films f ON f.id = n.film_id "
+            "GROUP BY f.id ORDER BY nombre DESC, moyenne DESC, f.titre LIMIT 10").fetchall()
+        # Jamais le hachage du mot de passe, même pour l'administrateur.
+        utilisateurs = connexion.execute(
+            "SELECT u.id, u.pseudo, u.email, u.cree_le, u.est_admin, "
+            "count(n.note) AS notes FROM utilisateurs u "
+            "LEFT JOIN notes n ON n.utilisateur_id = u.id "
+            "GROUP BY u.id ORDER BY u.cree_le DESC LIMIT 200").fetchall()
+    return {"totaux": totaux, "par_note": par_note, "par_contexte": par_contexte,
+            "par_jour": par_jour, "films": films, "utilisateurs": utilisateurs}

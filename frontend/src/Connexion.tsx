@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Mur } from './Mur'
+import type { Film } from './Vignette'
 
 function envoyerJson(route: string, donnees: object) {
   return fetch(`/api/${route}`, {
@@ -8,7 +10,8 @@ function envoyerJson(route: string, donnees: object) {
   })
 }
 
-export function Connexion({ inscriptionAuDepart, surConnexion, surRetour }: {
+export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour }: {
+  films: Film[]
   inscriptionAuDepart: boolean
   surConnexion: () => void
   surRetour: () => void
@@ -42,8 +45,11 @@ export function Connexion({ inscriptionAuDepart, surConnexion, surRetour }: {
   }
 
   return (
-    <main className="identification">
-      <button className="lien marque" onClick={surRetour}>CinéMoment</button>
+    <section className="accueil">
+      <Mur films={films} />
+      <header>
+        <button className="lien marque" onClick={surRetour}>CinéMoment</button>
+      </header>
       <form className="connexion" onSubmit={(e) => {
         e.preventDefault()
         envoyer(new FormData(e.currentTarget))
@@ -72,6 +78,6 @@ export function Connexion({ inscriptionAuDepart, surConnexion, surRetour }: {
           {inscription ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? En créer un'}
         </button>
       </form>
-    </main>
+    </section>
   )
 }

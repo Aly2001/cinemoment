@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Admin } from './Admin'
+import { Mur } from './Mur'
+import { CONTEXTES, Notation, type Contexte, type MaNote } from './Notation'
+import { GENRES, Vignette, type Film } from './Vignette'
+
+const PAR_PAGE = 36
+
+async function demanderFilms(recherche: string, genre: string, decalage: number): Promise<Film[]> {
+  const parametres = new URLSearchParams({
+    recherche, genre, decalage: String(decalage), limite: String(PAR_PAGE),
+  })
+  const reponse = await fetch(`/api/films?${parametres}`)
+  if (!reponse.ok) throw new Error('films indisponibles')
+  return reponse.json()
+}
+
+export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }: {
+  decor: Film[]
+  pseudo: string
+  estAdmin: boolean
+  surSortie: () => void
+  surExpiration: () => void
+}) {
+  const [onglet, setOnglet] = useState<'films' | 'notes' | 'admin'>('films')
+  const [recherche, setRecherche] = useState('')
+  const [genre, setGenre] = useState('')
+  const [films, setFilms] = useState<Film[]>([])
+  const [etat, setEtat] = useState<'chargement' | 'pret' | 'erreur'>('chargement')
+  const [resteDesFilms, setResteDesFilms] = useState(false)
+  const [notes, setNotes] = useState<MaNote[]>([])
+  const [choisi, setChoisi] = useState<{ film: Film; contexte: Contexte } | null>(null)
+  const filtre = useRef('')
+
+  const chargerNotes = useCallback(async () => {
+    try {
+      const reponse = await fetch('/api/mes-notes')
+      if (reponse.status === 401) surExpiration()
+      else if (reponse.ok) setNotes(await reponse.json())
+    } catch { /* Le catalogue affiche déjà l'erreur de connexion au serveur. */ }
+  }, [surExpiration])
+
+  useEffect(() => { chargerNotes() }, [chargerNotes])
+
+  // On attend 250 ms après la dernière lettre tapée avant d'interroger l'API.
+  useEffect(() => {
+    const demande = `${genre}|${recherche}`
+    filtre.current = demande
+    const attente = setTimeout(async () => {
+      try {
+        const resultat = await demanderFilms(recherche, genre, 0)
+        if (filtre.current !== demande) return
+        setFilms(resultat)
+        setResteDesFilms(resultat.length === PAR_PAGE)
+        setEtat('pret')
+      } catch {
+        if (filtre.current === demande) setEtat('erreur')
+      }
+    }, 250)
+    return () => clearTimeout(attente)
+  }, [recherche, genre])
+
+  async function voirPlus() {
+    const demande = filtre.current
+    try {
+      const suite = await demanderFilms(recherche, genre, films.length)
+      if (filtre.current !== demande) return
+      setFilms((avant) => {
+        const connus = new Set(avant.map((f) => f.id))
+        return [...avant, ...suite.filter((f) => !connus.has(f.id))]
+      })
+      setResteDesFilms(suite.length === PAR_PAGE)
+    } catch {
+      setEtat('erreur')
+    }
+  }
+
+  function ouvrir(film: Film) {
+    const derniere = notes.find((n) => n.film_id === film.id)
+    setChoisi({ film, contexte: derniere?.contexte ?? 'seul' })
+  }
+
+  const filmsNotes = new Set(notes.map((n) => n.film_id)).size
+
+  return (
+    <div className="application">
+      <header className="barre">
+        <span className="marque">CinéMoment</span>
+        <nav aria-label="Pages">
+          <button aria-current={onglet === 'films' ? 'page' : undefined} onClick={() => setOnglet('films')}>Films</button>
+          <button aria-current={onglet === 'notes' ? 'page' : undefined} onClick={() => setOnglet('notes')}>Mes notes</button>
+          {estAdmin && <button aria-current={onglet === 'admin' ? 'page' : undefined} onClick={() => setOnglet('admin')}>Administration</button>}
+        </nav>
+        <button className="secondaire" onClick={surSortie}>Se déconnecter</button>
+      </header>
+
+      {onglet === 'admin' ? <Admin surExpiration={surExpiration} /> : onglet === 'films' ? (
+        <main>
+          <section className="bandeau decor">
+            <Mur films={decor} />
+            <h1>Bonjour {pseudo},<br />qu'as‑tu vu récemment&nbsp;?</h1>
+            <p>
+              Clique sur un film pour le noter et dire avec qui tu l'as vu.{' '}
+              {filmsNotes === 0 ? "Tu n'as encore rien noté." : `Tu as noté ${filmsNotes} film${filmsNotes > 1 ? 's' : ''}.`}
+            </p>
+          </section>
+
+          <div className="filtres">
+            <input type="search" placeholder="Chercher un titre" aria-label="Chercher un titre"
+              value={recherche} maxLength={100} onChange={(e) => setRecherche(e.target.value)} />
+            <select aria-label="Genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
+              <option value="">Tous les genres</option>
+              {Object.entries(GENRES).map(([cle, g]) => <option key={cle} value={cle}>{g.nom}</option>)}
+            </select>
+          </div>
+
+          {etat === 'chargement' && <p className="discret">Chargement des films…</p>}
+          {etat === 'erreur' && <p role="alert">Le serveur ne répond pas. Vérifie qu'il est allumé, puis recharge la page.</p>}
+          {etat === 'pret' && films.length === 0 && (
+            <p className="discret">Aucun film trouvé. Les titres sont en anglais et vont jusqu'à l'an 2000.</p>
+          )}
+          <div className="grille">
+            {films.map((f) => (
+              <Vignette key={f.id} film={f} surClic={() => ouvrir(f)}
+                note={notes.find((n) => n.film_id === f.id)?.note} />
+            ))}
+          </div>
+          {etat === 'pret' && resteDesFilms && <button className="suite secondaire" onClick={voirPlus}>Voir plus de films</button>}
+        </main>
+      ) : (
+        <main>
+          <section className="bandeau">
+            <h1>Mes notes</h1>
+            <p>Un même film peut avoir une note différente selon les personnes avec qui tu l'as vu.</p>
+          </section>
+          {notes.length === 0 ? (
+            <p className="discret">Rien ici pour l'instant. <button className="lien" onClick={() => setOnglet('films')}>Choisir un film à noter</button></p>
+          ) : (
+            <div className="grille">
+              {notes.map((n) => {
+                const film = { id: n.film_id, titre: n.titre, annee: n.annee, genres: n.genres }
+                return (
+                  <div key={`${n.film_id}-${n.contexte}`}>
+                    <Vignette film={film} note={n.note} surClic={() => setChoisi({ film, contexte: n.contexte })} />
+                    <p className="legende">{CONTEXTES[n.contexte]}, le {new Date(`${n.vu_le}T12:00`).toLocaleDateString('fr-FR')}</p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </main>
+      )}
+
+      {choisi && (
+        <Notation key={choisi.film.id} film={choisi.film} contexteAuDepart={choisi.contexte}
+          notesDuFilm={notes.filter((n) => n.film_id === choisi.film.id)}
+          surFermer={() => setChoisi(null)}
+          surChangement={() => { setChoisi(null); chargerNotes() }}
+          surExpiration={surExpiration} />
+      )}
+    </div>
+  )
+}

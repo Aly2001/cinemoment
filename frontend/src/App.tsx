@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Accueil } from './Accueil'
+import { Catalogue } from './Catalogue'
 import { Connexion } from './Connexion'
-import { Vignette, type Film } from './Vignette'
+import type { Film } from './Vignette'
 
-type Compte = { id: number; pseudo: string }
+type Compte = { id: number; pseudo: string; est_admin: boolean }
 
 export default function App() {
   // undefined : on ne sait pas encore ; null : personne n'est connecté.
@@ -25,8 +26,14 @@ export default function App() {
     setEcran('accueil')
   }
 
+  const demanderConnexion = useCallback(() => {
+    setCompte(null)
+    setEcran('connexion')
+  }, [])
+
   useEffect(() => {
     chargerCompte()
+    // Les 24 films du décor de l'accueil.
     fetch('/api/films?limite=24')
       .then((r) => (r.ok ? r.json() : []))
       .then(setFilms)
@@ -35,23 +42,12 @@ export default function App() {
 
   if (compte === undefined) return null
 
-  if (!compte && ecran === 'accueil')
+  if (compte)
+    return <Catalogue decor={films} pseudo={compte.pseudo} estAdmin={compte.est_admin} surSortie={sortir} surExpiration={demanderConnexion} />
+
+  if (ecran === 'accueil')
     return <Accueil films={films} surEntrer={(i) => setEcran(i ? 'inscription' : 'connexion')} />
 
-  if (!compte)
-    return <Connexion inscriptionAuDepart={ecran === 'inscription'}
-      surConnexion={chargerCompte} surRetour={() => setEcran('accueil')} />
-
-  return (
-    <main>
-      <header className="barre">
-        <h1 className="marque">CinéMoment</h1>
-        <span>Bonjour {compte.pseudo}</span>
-        <button onClick={sortir}>Se déconnecter</button>
-      </header>
-      <div className="grille">
-        {films.map((f) => <Vignette key={f.id} film={f} />)}
-      </div>
-    </main>
-  )
+  return <Connexion films={films} inscriptionAuDepart={ecran === 'inscription'}
+    surConnexion={chargerCompte} surRetour={() => setEcran('accueil')} />
 }
