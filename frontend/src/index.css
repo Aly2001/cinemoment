@@ -14,20 +14,21 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 /* Vignettes */
 .grille { display: grid; gap: 20px 16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-.vignette { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; min-height: 230px; padding: 14px; border-radius: 10px; text-align: left; font-weight: 400; color: white; }
-.vignette .lettre { position: absolute; z-index: -1; top: -6px; right: -10px; font-size: 11rem; font-weight: 800; line-height: 1; color: rgb(0 0 0 / 0.16); }
+.vignette { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; aspect-ratio: 2 / 2.9; padding: 14px; border-radius: 10px; background: none; text-align: left; font-weight: 400; color: white; }
+.vignette .affiche { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; }
+.vignette::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(0 0 0 / 0.45), transparent 22%, transparent 42%, rgb(0 0 0 / 0.88) 82%); }
 .vignette .haut { display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
 .vignette .badge { padding: 4px 9px; border-radius: 6px; background: var(--fond); color: var(--or); font-weight: 700; }
 .vignette strong { font-size: 1.15rem; line-height: 1.25; margin: auto 0 8px; overflow-wrap: anywhere; }
 .vignette .genres { font-size: 0.8rem; line-height: 1.35; }
 button.vignette { transition: transform 0.15s; }
-button.vignette:hover { transform: translateY(-4px); }
+button.vignette:hover { background: none; transform: translateY(-4px); }
 .legende { margin: 8px 0 0; font-size: 0.9rem; color: var(--discret); }
 
 /* Accueil et connexion */
 .accueil { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 100svh; overflow: hidden; }
 .mur { position: absolute; z-index: -2; top: -300px; left: 50%; width: max(140vw, 1400px); display: grid; gap: 16px; grid-template-columns: repeat(8, 1fr); translate: -50% 0; rotate: -10deg; transform-origin: top center; animation: defiler 60s linear infinite; }
-.accueil::after, .decor::after { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at center, rgb(13 14 20 / 0.92), rgb(13 14 20 / 0.62)); }
+.accueil::after, .decor::after { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at center, rgb(13 14 20 / 0.9), rgb(13 14 20 / 0.4)); }
 .accueil header { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 24px clamp(20px, 6vw, 96px); }
 .message { max-width: 640px; padding: 96px 24px; text-align: center; }
 .message h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.1; margin: 0 0 16px; }
@@ -50,7 +51,7 @@ button.vignette:hover { transform: translateY(-4px); }
 .bandeau h1 { max-width: 18em; font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.15; margin: 0 0 12px; overflow-wrap: anywhere; text-wrap: balance; }
 .bandeau p { max-width: 60ch; margin: 0; line-height: 1.5; color: var(--discret); }
 .decor { position: relative; isolation: isolate; overflow: hidden; margin-bottom: 28px; padding: clamp(48px, 9vw, 110px) clamp(20px, 4vw, 56px); border-radius: 14px; }
-.decor::after { background: linear-gradient(90deg, rgb(13 14 20 / 0.94) 25%, rgb(13 14 20 / 0.45)); }
+.decor::after { background: linear-gradient(90deg, rgb(13 14 20 / 0.94) 25%, rgb(13 14 20 / 0.2)); }
 .decor p { color: var(--texte); max-width: 42ch; }
 .filtres { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .filtres input { flex: 1 1 240px; max-width: 420px; }

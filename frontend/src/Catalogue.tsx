@@ -110,7 +110,7 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
               value={recherche} maxLength={100} onChange={(e) => setRecherche(e.target.value)} />
             <select aria-label="Genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
               <option value="">Tous les genres</option>
-              {Object.entries(GENRES).map(([cle, g]) => <option key={cle} value={cle}>{g.nom}</option>)}
+              {Object.entries(GENRES).map(([cle, nom]) => <option key={cle} value={cle}>{nom}</option>)}
             </select>
           </div>
 
