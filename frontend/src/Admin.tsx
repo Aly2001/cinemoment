@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { CONTEXTES, type Contexte } from './Notation'
+import { CONTEXTES, type Contexte, type ContexteNote } from './Notation'
 import { titreLisible } from './Vignette'
 
 type Comptage<T> = { cle: T; nombre: number }
 type Statistiques = {
   totaux: { inscrits: number; nouveaux: number; films: number; notes: number; films_notes: number; moyenne: number | null }
   par_note: Comptage<number>[]
-  par_contexte: Comptage<Contexte>[]
+  par_contexte: Comptage<ContexteNote>[]
   par_jour: Comptage<number>[]
   films: { id: number; titre: string; annee: number | null; nombre: number; moyenne: number }[]
   utilisateurs: { id: number; pseudo: string; email: string; cree_le: string; est_admin: boolean; notes: number }[]
@@ -57,7 +57,9 @@ export function Admin({ surExpiration }: { surExpiration: () => void }) {
   const { totaux } = stats
   const compter = <T,>(liste: Comptage<T>[], cle: T) => liste.find((l) => l.cle === cle)?.nombre ?? 0
   const cases = totaux.inscrits * totaux.films * Object.keys(CONTEXTES).length
-  const densite = cases ? (100 * totaux.notes) / cases : 0
+  // Une note sans contexte n'a pas de place dans le tenseur : elle ne compte pas ici.
+  const sansContexte = compter(stats.par_contexte, 'inconnu')
+  const densite = cases ? (100 * (totaux.notes - sansContexte)) / cases : 0
 
   return (
     <main className="admin">
@@ -72,7 +74,10 @@ export function Admin({ surExpiration }: { surExpiration: () => void }) {
 
       <div className="panneaux">
         <Barres titre="Notes données" lignes={[5, 4, 3, 2, 1].map((n) => ({ nom: `${n} ★`, valeur: compter(stats.par_note, n) }))} />
-        <Barres titre="Avec qui" lignes={(Object.keys(CONTEXTES) as Contexte[]).map((c) => ({ nom: CONTEXTES[c], valeur: compter(stats.par_contexte, c) }))} />
+        <Barres titre="Avec qui" lignes={[
+          ...(Object.keys(CONTEXTES) as Contexte[]).map((c) => ({ nom: CONTEXTES[c], valeur: compter<ContexteNote>(stats.par_contexte, c) })),
+          { nom: 'Non précisé', valeur: sansContexte },
+        ]} />
         <Barres titre="Jour où le film a été vu" lignes={JOURS.map((j, k) => ({ nom: j, valeur: compter(stats.par_jour, k) }))} />
       </div>
 

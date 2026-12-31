@@ -12,7 +12,7 @@ b_film = biais(entrainement["note"] - mu, entrainement["film"])
 reste = entrainement["note"] - mu - entrainement["film"].map(b_film)
 b_personne = biais(reste, entrainement["utilisateur"])
 r = (reste - entrainement["utilisateur"].map(b_personne)).to_numpy()
-K, lam = 10, 10
+K, lam = 10, 15
 personnes, films = entrainement["utilisateur"].to_numpy(), entrainement["film"].to_numpy()
 par_personne = entrainement.groupby("utilisateur").indices
 par_film = entrainement.groupby("film").indices
@@ -21,7 +21,7 @@ Q = np.random.default_rng(42).normal(scale=0.1, size=(3953, K))
 base = (mu + validation["film"].map(b_film).fillna(0)
         + validation["utilisateur"].map(b_personne).fillna(0)).to_numpy()
 
-for tour in range(10):
+for tour in range(20):
     for i, lignes in par_personne.items():
         P[i] = trouver_gouts(Q[films[lignes]], r[lignes], lam)
     for j, lignes in par_film.items():

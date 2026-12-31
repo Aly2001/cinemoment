@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Bienvenue } from './Bienvenue'
 import { Admin } from './Admin'
 import { Mur } from './Mur'
-import { CONTEXTES, Notation, type Contexte, type MaNote } from './Notation'
+import { nomContexte, Notation, type ContexteNote, type MaNote } from './Notation'
 import { PourToi } from './PourToi'
 import { GENRES, titreLisible, Vignette, type Film } from './Vignette'
 
@@ -30,8 +31,10 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
   const [etat, setEtat] = useState<'chargement' | 'pret' | 'erreur'>('chargement')
   const [resteDesFilms, setResteDesFilms] = useState(false)
   const [notes, setNotes] = useState<MaNote[]>([])
-  const [choisi, setChoisi] = useState<{ film: Film; contexte?: Contexte } | null>(null)
-  const [confirmation, setConfirmation] = useState<{ film: Film; contexte: Contexte; note: number | null } | null>(null)
+  // null : on ne sait pas encore si la personne a déjà des notes.
+  const [bienvenue, setBienvenue] = useState<boolean | null>(null)
+  const [choisi, setChoisi] = useState<{ film: Film; contexte?: ContexteNote } | null>(null)
+  const [confirmation, setConfirmation] = useState<{ film: Film; contexte: ContexteNote; note: number | null } | null>(null)
   // Les notes données pendant cette visite, de la plus récente à la plus ancienne.
   const [recentes, setRecentes] = useState<string[]>([])
   const filtre = useRef('')
@@ -40,8 +43,15 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
     try {
       const reponse = await fetch('/api/mes-notes')
       if (reponse.status === 401) surExpiration()
-      else if (reponse.ok) setNotes(await reponse.json())
-    } catch { /* Le catalogue affiche déjà l'erreur de connexion au serveur. */ }
+      else if (reponse.ok) {
+        const recues: MaNote[] = await reponse.json()
+        setNotes(recues)
+        // Décidé une seule fois : la page reste ouverte pendant qu'on y note des films.
+        setBienvenue((avant) => avant ?? recues.length === 0)
+      } else setBienvenue((avant) => avant ?? false)
+    } catch {
+      setBienvenue((avant) => avant ?? false)
+    }
   }, [surExpiration])
 
   useEffect(() => { chargerNotes() }, [chargerNotes])
@@ -84,7 +94,7 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
     setChoisi({ film, contexte: derniere?.contexte })
   }
 
-  function noteChangee(film: Film, contexte: Contexte, note: number | null) {
+  function noteChangee(film: Film, contexte: ContexteNote, note: number | null) {
     const cle = `${film.id}-${contexte}`
     setChoisi(null)
     setConfirmation({ film, contexte, note })
@@ -99,6 +109,11 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
   const dernieres = [...notes].sort((a, b) => rang(a) - rang(b)).slice(0, 6)
 
   const filmsNotes = new Set(notes.map((n) => n.film_id)).size
+
+  if (bienvenue === null) return null
+  if (bienvenue)
+    return <Bienvenue pseudo={pseudo} notes={notes} surChangement={chargerNotes}
+      surFin={() => { setBienvenue(false); setOnglet('pourtoi') }} surExpiration={surExpiration} />
 
   return (
     <div className="application">
@@ -165,7 +180,7 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
                 return (
                   <div key={`${n.film_id}-${n.contexte}`}>
                     <Vignette film={film} note={n.note} surClic={() => setChoisi({ film, contexte: n.contexte })} />
-                    <p className="legende">{CONTEXTES[n.contexte]}, le {new Date(`${n.vu_le}T12:00`).toLocaleDateString('fr-FR')}</p>
+                    <p className="legende">{nomContexte(n.contexte)}{n.vu_le && `, le ${new Date(`${n.vu_le}T12:00`).toLocaleDateString('fr-FR')}`}</p>
                   </div>
                 )
               })}
@@ -180,8 +195,8 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
             <span>
               <strong>{titreLisible(confirmation.film.titre)}</strong>{' '}
               {confirmation.note === null
-                ? `(${CONTEXTES[confirmation.contexte].toLowerCase()}) : note retirée.`
-                : `(${CONTEXTES[confirmation.contexte].toLowerCase()}) : ${confirmation.note} étoile${confirmation.note > 1 ? 's' : ''}, c'est enregistré.`}
+                ? `(${nomContexte(confirmation.contexte).toLowerCase()}) : note retirée.`
+                : `(${nomContexte(confirmation.contexte).toLowerCase()}) : ${confirmation.note} étoile${confirmation.note > 1 ? 's' : ''}, c'est enregistré.`}
             </span>
             {confirmation.note !== null && (
               <button className="lien" onClick={() => setChoisi({ film: confirmation.film, contexte: confirmation.contexte })}>Modifier</button>

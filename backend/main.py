@@ -4,6 +4,7 @@ from argon2 import PasswordHasher
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
+from backend.depart import FILMS_DEPART
 from backend.recommandation import charger_modele, recommander
 from pydantic import BaseModel, EmailStr, Field
 import secrets
@@ -36,6 +37,14 @@ def lister_films(limite: int = Query(20, ge=1, le=100),
             "ORDER BY id LIMIT %(limite)s OFFSET %(decalage)s",
             {"recherche": recherche.strip(), "genre": genre,
              "limite": limite, "decalage": decalage}).fetchall()
+
+@app.get("/films-depart")
+def lister_films_depart():
+    with connecter() as connexion:
+        return connexion.execute(
+            "SELECT * FROM films WHERE id = ANY(%s) "
+            "ORDER BY array_position(%s, id)",
+            (FILMS_DEPART, FILMS_DEPART)).fetchall()
 
 class Inscription(BaseModel):
     email: EmailStr
@@ -98,18 +107,21 @@ def se_deconnecter(reponse: Response, session: str | None = Cookie(None)):
                           (empreinte(session or ""),))
     reponse.delete_cookie("session", httponly=True, secure=True, samesite="lax")
 
-Contexte = Literal["seul", "couple", "famille", "amis"]
+# "inconnu" : note donnée à l'inscription, sans contexte ni date.
+Contexte = Literal["seul", "couple", "famille", "amis", "inconnu"]
 
 class Note(BaseModel):
     film_id: int
     contexte: Contexte
-    vu_le: date
+    vu_le: date | None = None
     note: int = Field(ge=1, le=5)
 
 @app.put("/notes", status_code=204)
 def noter(demande: Note, compte: dict = Depends(qui_suis_je)):
+    if (demande.contexte == "inconnu") != (demande.vu_le is None):
+        raise HTTPException(422, "La date est obligatoire, sauf si le contexte est inconnu")
     # Un jour de marge : le serveur et l'utilisateur peuvent avoir un fuseau different.
-    if demande.vu_le > date.today() + timedelta(days=1):
+    if demande.vu_le and demande.vu_le > date.today() + timedelta(days=1):
         raise HTTPException(422, "La date est dans le futur")
     try:
         with connecter() as connexion:
@@ -120,6 +132,12 @@ def noter(demande: Note, compte: dict = Depends(qui_suis_je)):
                 "DO UPDATE SET note = EXCLUDED.note, vu_le = EXCLUDED.vu_le",
                 (compte["id"], demande.film_id, demande.contexte,
                  demande.vu_le, demande.note))
+            # Une note avec un vrai contexte remplace celle de l'inscription.
+            if demande.contexte != "inconnu":
+                connexion.execute(
+                    "DELETE FROM notes WHERE utilisateur_id = %s "
+                    "AND film_id = %s AND contexte = 'inconnu'",
+                    (compte["id"], demande.film_id))
     except psycopg.errors.ForeignKeyViolation:
         raise HTTPException(404, "Ce film n'existe pas")
 
@@ -130,7 +148,7 @@ def lister_mes_notes(compte: dict = Depends(qui_suis_je)):
             "SELECT n.film_id, n.contexte, n.vu_le, n.note, "
             "f.titre, f.annee, f.genres "
             "FROM notes n JOIN films f ON f.id = n.film_id "
-            "WHERE n.utilisateur_id = %s ORDER BY n.vu_le DESC, f.titre",
+            "WHERE n.utilisateur_id = %s ORDER BY n.vu_le DESC NULLS LAST, f.titre",
             (compte["id"],)).fetchall()
 
 @app.delete("/notes/{film_id}/{contexte}", status_code=204)
@@ -165,7 +183,7 @@ def statistiques(admin: dict = Depends(exiger_admin)):
         # Jour k du tenseur : 0 = lundi, ..., 6 = dimanche.
         par_jour = connexion.execute(
             "SELECT extract(isodow FROM vu_le)::int - 1 AS cle, count(*) AS nombre "
-            "FROM notes GROUP BY 1").fetchall()
+            "FROM notes WHERE vu_le IS NOT NULL GROUP BY 1").fetchall()
         films = connexion.execute(
             "SELECT f.id, f.titre, f.annee, count(*) AS nombre, "
             "round(avg(n.note), 1)::float AS moyenne "

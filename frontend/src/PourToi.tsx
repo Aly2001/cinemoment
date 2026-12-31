@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CONTEXTES, type Contexte, type MaNote } from './Notation'
+import { nomContexte, type ContexteNote, type MaNote } from './Notation'
 import { titreLisible, Vignette, type Film } from './Vignette'
 
 type Conseils = {
@@ -17,7 +17,7 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
   notes: MaNote[]
   dernieres: MaNote[]
   surFilm: (film: Film) => void
-  surNote: (film: Film, contexte: Contexte) => void
+  surNote: (film: Film, contexte: ContexteNote) => void
   surToutesLesNotes: () => void
   surCatalogue: () => void
   surExpiration: () => void
@@ -87,7 +87,7 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
                 return (
                   <div key={`${n.film_id}-${n.contexte}`}>
                     <Vignette film={film} note={n.note} surClic={() => surNote(film, n.contexte)} />
-                    <p className="legende">{CONTEXTES[n.contexte]}</p>
+                    <p className="legende">{nomContexte(n.contexte)}</p>
                   </div>
                 )
               })}

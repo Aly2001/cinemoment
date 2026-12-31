@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { titreLisible, type Film } from './Vignette'
 
 export type Contexte = 'seul' | 'couple' | 'famille' | 'amis'
+// 'inconnu' : note donnée à l'inscription, sans contexte ni date.
+export type ContexteNote = Contexte | 'inconnu'
 export type MaNote = {
-  film_id: number; contexte: Contexte; vu_le: string; note: number
+  film_id: number; contexte: ContexteNote; vu_le: string | null; note: number
   titre: string; annee: number | null; genres: string
 }
 
 export const CONTEXTES: Record<Contexte, string> = {
   seul: 'Seul', couple: 'En couple', famille: 'En famille', amis: 'Entre amis',
 }
+
+export const nomContexte = (c: ContexteNote) => (c === 'inconnu' ? 'Contexte non précisé' : CONTEXTES[c])
 
 function dateIlYA(jours: number) {
   const d = new Date()
@@ -21,15 +25,15 @@ function dateIlYA(jours: number) {
 export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surChangement, surExpiration }: {
   film: Film
   notesDuFilm: MaNote[]
-  contexteAuDepart?: Contexte
+  contexteAuDepart?: ContexteNote
   surFermer: () => void
   // note vaut null quand elle vient d'être retirée.
-  surChangement: (contexte: Contexte, note: number | null) => void
+  surChangement: (contexte: ContexteNote, note: number | null) => void
   surExpiration: () => void
 }) {
   const fenetre = useRef<HTMLDialogElement>(null)
   const depart = notesDuFilm.find((n) => n.contexte === contexteAuDepart)
-  const [contexte, setContexte] = useState<Contexte | null>(contexteAuDepart ?? null)
+  const [contexte, setContexte] = useState<ContexteNote | null>(contexteAuDepart ?? null)
   const [note, setNote] = useState(depart?.note ?? 0)
   const [vuLe, setVuLe] = useState(depart?.vu_le ?? '')
   const [erreur, setErreur] = useState('')
@@ -43,14 +47,15 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
   function choisirContexte(nouveau: Contexte) {
     const deja = notesDuFilm.find((n) => n.contexte === nouveau)
     setContexte(nouveau)
-    if (deja || existante) {
+    // Les étoiles données à l'inscription restent quand on précise le contexte.
+    if (deja || (existante && existante.contexte !== 'inconnu')) {
       setNote(deja?.note ?? 0)
       setVuLe(deja?.vu_le ?? '')
     }
     setErreur('')
   }
 
-  async function envoyer(route: string, options: RequestInit, avec: Contexte, nouvelle: number | null) {
+  async function envoyer(route: string, options: RequestInit, avec: ContexteNote, nouvelle: number | null) {
     setErreur('')
     setEnvoi(true)
     try {
@@ -66,7 +71,7 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
   }
 
   function enregistrer() {
-    if (!contexte) return setErreur("Dis avec qui tu l'as vu.")
+    if (!contexte || contexte === 'inconnu') return setErreur("Dis avec qui tu l'as vu.")
     if (!note) return setErreur('Choisis une note de 1 à 5 étoiles.')
     if (!vuLe) return setErreur('Choisis le jour où tu as vu le film.')
     envoyer('notes', {
