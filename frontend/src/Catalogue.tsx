@@ -3,7 +3,7 @@ import { Admin } from './Admin'
 import { Mur } from './Mur'
 import { CONTEXTES, Notation, type Contexte, type MaNote } from './Notation'
 import { PourToi } from './PourToi'
-import { GENRES, Vignette, type Film } from './Vignette'
+import { GENRES, titreLisible, Vignette, type Film } from './Vignette'
 
 const PAR_PAGE = 36
 
@@ -31,6 +31,9 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
   const [resteDesFilms, setResteDesFilms] = useState(false)
   const [notes, setNotes] = useState<MaNote[]>([])
   const [choisi, setChoisi] = useState<{ film: Film; contexte?: Contexte } | null>(null)
+  const [confirmation, setConfirmation] = useState<{ film: Film; contexte: Contexte; note: number | null } | null>(null)
+  // Les notes données pendant cette visite, de la plus récente à la plus ancienne.
+  const [recentes, setRecentes] = useState<string[]>([])
   const filtre = useRef('')
 
   const chargerNotes = useCallback(async () => {
@@ -81,6 +84,20 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
     setChoisi({ film, contexte: derniere?.contexte })
   }
 
+  function noteChangee(film: Film, contexte: Contexte, note: number | null) {
+    const cle = `${film.id}-${contexte}`
+    setChoisi(null)
+    setConfirmation({ film, contexte, note })
+    setRecentes((avant) => [cle, ...avant.filter((c) => c !== cle)])
+    chargerNotes()
+  }
+
+  const rang = (n: MaNote) => {
+    const position = recentes.indexOf(`${n.film_id}-${n.contexte}`)
+    return position < 0 ? recentes.length : position
+  }
+  const dernieres = [...notes].sort((a, b) => rang(a) - rang(b)).slice(0, 6)
+
   const filmsNotes = new Set(notes.map((n) => n.film_id)).size
 
   return (
@@ -97,7 +114,9 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
       </header>
 
       {onglet === 'pourtoi' ? (
-        <PourToi pseudo={pseudo} notes={notes} surFilm={ouvrir} surCatalogue={() => setOnglet('films')} surExpiration={surExpiration} />
+        <PourToi pseudo={pseudo} notes={notes} dernieres={dernieres} surFilm={ouvrir}
+          surNote={(film, contexte) => setChoisi({ film, contexte })} surToutesLesNotes={() => setOnglet('notes')}
+          surCatalogue={() => setOnglet('films')} surExpiration={surExpiration} />
       ) : onglet === 'admin' ? <Admin surExpiration={surExpiration} /> : onglet === 'films' ? (
         <main>
           <section className="bandeau decor">
@@ -155,11 +174,28 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
         </main>
       )}
 
+      <div role="status">
+        {confirmation && (
+          <div className="confirmation">
+            <span>
+              <strong>{titreLisible(confirmation.film.titre)}</strong>{' '}
+              {confirmation.note === null
+                ? `(${CONTEXTES[confirmation.contexte].toLowerCase()}) : note retirée.`
+                : `(${CONTEXTES[confirmation.contexte].toLowerCase()}) : ${confirmation.note} étoile${confirmation.note > 1 ? 's' : ''}, c'est enregistré.`}
+            </span>
+            {confirmation.note !== null && (
+              <button className="lien" onClick={() => setChoisi({ film: confirmation.film, contexte: confirmation.contexte })}>Modifier</button>
+            )}
+            <button className="lien" aria-label="Fermer le message" onClick={() => setConfirmation(null)}>✕</button>
+          </div>
+        )}
+      </div>
+
       {choisi && (
         <Notation key={choisi.film.id} film={choisi.film} contexteAuDepart={choisi.contexte}
           notesDuFilm={notes.filter((n) => n.film_id === choisi.film.id)}
           surFermer={() => setChoisi(null)}
-          surChangement={() => { setChoisi(null); chargerNotes() }}
+          surChangement={(contexte, note) => noteChangee(choisi.film, contexte, note)}
           surExpiration={surExpiration} />
       )}
     </div>

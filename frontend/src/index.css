@@ -67,6 +67,11 @@ button.vignette:hover { background: none; transform: translateY(-4px); }
 .calcul p { line-height: 1.5; }
 .legende { font-variant-numeric: tabular-nums; }
 
+.dernieres { margin-top: 40px; }
+.dernieres h2 { margin: 0; font-size: 1.3rem; }
+.dernieres .entete { margin-bottom: 16px; }
+.confirmation { position: fixed; z-index: 10; bottom: 20px; left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 16px; padding: 8px 18px; border-radius: 10px; background: #343947; box-shadow: 0 8px 28px rgb(0 0 0 / 0.5); line-height: 1.4; }
+
 /* Administration */
 .admin { display: grid; gap: 20px; padding-top: 28px; }
 .admin h1 { margin: 0; font-size: 2rem; }

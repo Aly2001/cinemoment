@@ -23,7 +23,8 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
   notesDuFilm: MaNote[]
   contexteAuDepart?: Contexte
   surFermer: () => void
-  surChangement: () => void
+  // note vaut null quand elle vient d'être retirée.
+  surChangement: (contexte: Contexte, note: number | null) => void
   surExpiration: () => void
 }) {
   const fenetre = useRef<HTMLDialogElement>(null)
@@ -49,14 +50,14 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
     setErreur('')
   }
 
-  async function envoyer(route: string, options: RequestInit) {
+  async function envoyer(route: string, options: RequestInit, avec: Contexte, nouvelle: number | null) {
     setErreur('')
     setEnvoi(true)
     try {
       const reponse = await fetch(`/api/${route}`, options)
       if (reponse.status === 401) return surExpiration()
       if (!reponse.ok) return setErreur("La note n'a pas été enregistrée. Vérifie la date et réessaie.")
-      surChangement()
+      surChangement(avec, nouvelle)
     } catch {
       setErreur('Le serveur ne répond pas. Réessaie dans un instant.')
     } finally {
@@ -72,7 +73,7 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ film_id: film.id, contexte, vu_le: vuLe, note }),
-    })
+    }, contexte, note)
   }
 
   return (
@@ -129,7 +130,7 @@ export function Notation({ film, notesDuFilm, contexteAuDepart, surFermer, surCh
           <button type="button" className="secondaire" onClick={() => fenetre.current?.close()}>Annuler</button>
           {existante && (
             <button type="button" className="lien" disabled={envoi}
-              onClick={() => envoyer(`notes/${film.id}/${contexte}`, { method: 'DELETE' })}>
+              onClick={() => envoyer(`notes/${film.id}/${existante.contexte}`, { method: 'DELETE' }, existante.contexte, null)}>
               Retirer ma note
             </button>
           )}
