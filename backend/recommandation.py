@@ -5,9 +5,10 @@ SORTIE = Path(__file__).parent.parent / "modeles" / "sortie"
 
 def charger_modele():
     modele = {}
-    for nom in ("matrices.npz", "ncf.npz"):
+    for nom in ("matrices.npz", "ncf.npz", "genres.npz"):
         with np.load(SORTIE / nom) as fichier:
             modele |= {cle: fichier[cle] for cle in fichier.files}
+    modele["X"] = np.hstack([modele["Q"], modele["G"]])
     return modele
 
 def trouver_gouts(Q, r, lam):
@@ -36,7 +37,7 @@ def profil(modele, notes):
     valeurs = np.array([n["note"] for n in notes])
     reste = valeurs - modele["mu"] - modele["b_film"][vus]
     b_i = reste.sum() / (len(vus) + 5)
-    p = trouver_gouts(modele["Q"][vus], reste - b_i, modele["lam"])
+    p = trouver_gouts(modele["X"][vus], reste - b_i, modele["lam"])
     p_ncf = gouts_ncf(modele, modele["q.weight"][vus], reste - b_i)
     return b_i, p, p_ncf
 
@@ -46,7 +47,7 @@ def recommander(modele, notes, jour, nombre=10):
     films = np.array([j for j in modele["connus"] if j not in vus])
     b_film = modele["b_film"][films]
     ncf = reseau(modele, p_ncf, modele["q.weight"][films])[0]
-    gouts = 0.65 * modele["Q"][films] @ p + 0.35 * ncf
+    gouts = 0.65 * modele["X"][films] @ p + 0.35 * ncf
     scores = modele["mu"] + b_film + b_i + gouts
     meilleurs = np.argsort(-scores)[:nombre]
     return {
