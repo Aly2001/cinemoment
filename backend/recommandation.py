@@ -1,14 +1,35 @@
 from pathlib import Path
 import numpy as np
 
-FICHIER = Path(__file__).parent.parent / "modeles" / "sortie" / "matrices.npz"
+SORTIE = Path(__file__).parent.parent / "modeles" / "sortie"
 
 def charger_modele():
-    with np.load(FICHIER) as fichier:
-        return {nom: fichier[nom] for nom in fichier.files}
+    modele = {}
+    for nom in ("matrices.npz", "ncf.npz"):
+        with np.load(SORTIE / nom) as fichier:
+            modele |= {cle: fichier[cle] for cle in fichier.files}
+    return modele
+
 def trouver_gouts(Q, r, lam):
     A = Q.T @ Q + lam * np.eye(Q.shape[1])
     return np.linalg.solve(A, Q.T @ r)
+
+def reseau(m, p, q):
+    x = np.hstack([np.tile(p, (len(q), 1)), q])
+    z1 = x @ m["reseau.0.weight"].T + m["reseau.0.bias"]
+    z2 = np.maximum(0, z1) @ m["reseau.3.weight"].T + m["reseau.3.bias"]
+    y = np.maximum(0, z2) @ m["reseau.5.weight"].T + m["reseau.5.bias"]
+    return y[:, 0], z1, z2
+
+def gouts_ncf(m, q, r, lam=10):
+    p = np.zeros(q.shape[1])
+    for tour in range(200):
+        y, z1, z2 = reseau(m, p, q)
+        retour2 = np.outer(y - r, m["reseau.5.weight"][0]) * (z2 > 0)
+        retour1 = (retour2 @ m["reseau.3.weight"]) * (z1 > 0)
+        pente = (retour1 @ m["reseau.0.weight"])[:, :len(p)].sum(axis=0) + lam * p
+        p = p - 0.5 / (lam + 3 * len(r)) * pente
+    return p
 
 def profil(modele, notes):
     vus = [n["film_id"] for n in notes]
@@ -16,13 +37,16 @@ def profil(modele, notes):
     reste = valeurs - modele["mu"] - modele["b_film"][vus]
     b_i = reste.sum() / (len(vus) + 5)
     p = trouver_gouts(modele["Q"][vus], reste - b_i, modele["lam"])
-    return b_i, p
+    p_ncf = gouts_ncf(modele, modele["q.weight"][vus], reste - b_i)
+    return b_i, p, p_ncf
+
 def recommander(modele, notes, jour, nombre=10):
-    b_i, p = profil(modele, notes)
+    b_i, p, p_ncf = profil(modele, notes)
     vus = {n["film_id"] for n in notes}
     films = np.array([j for j in modele["connus"] if j not in vus])
     b_film = modele["b_film"][films]
-    gouts = modele["Q"][films] @ p
+    ncf = reseau(modele, p_ncf, modele["q.weight"][films])[0]
+    gouts = 0.65 * modele["Q"][films] @ p + 0.35 * ncf
     scores = modele["mu"] + b_film + b_i + gouts
     meilleurs = np.argsort(-scores)[:nombre]
     return {
