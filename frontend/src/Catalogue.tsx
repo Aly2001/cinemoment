@@ -4,6 +4,7 @@ import { Admin } from './Admin'
 import { Mur } from './Mur'
 import { nomContexte, Notation, type ContexteNote, type MaNote } from './Notation'
 import { PourToi } from './PourToi'
+import { PiedDePage } from './Projet'
 import { SupprimerCompte } from './SupprimerCompte'
 import { GENRES, titreLisible, Vignette, type Film } from './Vignette'
 
@@ -191,6 +192,8 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
           <p className="compte"><button className="lien" onClick={() => setSuppression(true)}>Supprimer mon compte</button></p>
         </main>
       )}
+
+      <PiedDePage />
 
       {suppression && <SupprimerCompte surFermer={() => setSuppression(false)}
         surSuppression={surSortie} surExpiration={surExpiration} />}

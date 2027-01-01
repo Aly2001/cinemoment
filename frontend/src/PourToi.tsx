@@ -112,7 +112,7 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
           </div>
           <p className="discret">
             {personnel
-              ? 'Modèle n° 2, factorisation de matrices : tes goûts sont déduits de tes notes, en te comparant à 6 040 personnes. Il ne tient pas encore compte du jour.'
+              ? 'Tes goûts sont déduits de tes notes, en te comparant à 6 040 personnes : 65 % du calcul vient de la factorisation de matrices et des genres, 35 % du réseau de neurones. Il ne tient pas encore compte du jour.'
               : 'Modèle n° 1 : il additionne ces effets. Il classe donc les films dans le même ordre pour tout le monde.'}
           </p>
         </section>

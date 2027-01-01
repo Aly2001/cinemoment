@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
 from backend.courriel import envoi_possible, envoyer_lien
-from backend.depart import FILMS_DEPART
+from backend.depart import FILMS_DEPART, FILMS_ESSAI
 from backend.recommandation import charger_modele, recommander
 from pydantic import BaseModel, EmailStr, Field
 import secrets
@@ -261,13 +261,36 @@ def statistiques(admin: dict = Depends(exiger_admin)):
     return {"totaux": totaux, "par_note": par_note, "par_contexte": par_contexte,
             "par_jour": par_jour, "films": films, "utilisateurs": utilisateurs}
 
+class Avis(BaseModel):
+    film_id: int
+    note: int = Field(ge=1, le=5)
+
+class Essai(BaseModel):
+    avis: list[Avis] = Field(max_length=len(FILMS_ESSAI))
+
+@app.post("/essai")
+def essayer(demande: Essai):
+    """L'essai de la page d'accueil : sans compte, et rien n'est enregistré."""
+    notes = {a.film_id: a.note for a in demande.avis if a.film_id in FILMS_ESSAI}
+    try:
+        modele = charger_modele()
+    except FileNotFoundError:
+        raise HTTPException(503, "Lance d'abord modeles/ncf.py et modeles/genres.py")
+    conseils = recommander(modele, [{"film_id": f, "note": n} for f, n in notes.items()], 0, 6)["films"]
+    with connecter() as connexion:
+        fiches = {f["id"]: f for f in connexion.execute(
+            "SELECT * FROM films WHERE id = ANY(%s)",
+            (FILMS_ESSAI + [c["id"] for c in conseils],)).fetchall()}
+    return {"choix": [fiches[f] for f in FILMS_ESSAI if f in fiches],
+            "films": [fiches[c["id"]] | {"prevue": c["prevue"]} for c in conseils if c["id"] in fiches]}
+
 @app.get("/recommandations")
 def lister_recommandations(jour: int = Query(ge=0, le=6),
                            compte: dict = Depends(qui_suis_je)):
     try:
         modele = charger_modele()
     except FileNotFoundError:
-        raise HTTPException(503, "Lance d'abord modeles/exporter_biais.py")
+        raise HTTPException(503, "Lance d'abord modeles/ncf.py et modeles/genres.py")
     with connecter() as connexion:
         notes = connexion.execute(
             "SELECT film_id, vu_le, note FROM notes WHERE utilisateur_id = %s",
