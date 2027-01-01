@@ -120,6 +120,10 @@ th { color: var(--discret); font-weight: 500; }
 .choix :focus-visible + span, .etoiles :focus-visible + span { outline: 3px solid var(--lilas); outline-offset: 2px; }
 .notation input[type='date'] { flex: 1 1 150px; min-height: 44px; padding: 8px 12px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.notation label:has([type='password']) { display: grid; gap: 8px; font-weight: 600; }
+.danger { background: #b3362f; }
+.danger:hover { background: #c8443c; }
+.compte { margin-top: 56px; }
 
 @media (prefers-reduced-motion: reduce) { .mur { animation: none; } button.vignette { transition: none; } }
 

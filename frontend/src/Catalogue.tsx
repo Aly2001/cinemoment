@@ -4,6 +4,7 @@ import { Admin } from './Admin'
 import { Mur } from './Mur'
 import { nomContexte, Notation, type ContexteNote, type MaNote } from './Notation'
 import { PourToi } from './PourToi'
+import { SupprimerCompte } from './SupprimerCompte'
 import { GENRES, titreLisible, Vignette, type Film } from './Vignette'
 
 const PAR_PAGE = 36
@@ -37,6 +38,7 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
   const [confirmation, setConfirmation] = useState<{ film: Film; contexte: ContexteNote; note: number | null } | null>(null)
   // Les notes données pendant cette visite, de la plus récente à la plus ancienne.
   const [recentes, setRecentes] = useState<string[]>([])
+  const [suppression, setSuppression] = useState(false)
   const filtre = useRef('')
 
   const chargerNotes = useCallback(async () => {
@@ -186,8 +188,12 @@ export function Catalogue({ decor, pseudo, estAdmin, surSortie, surExpiration }:
               })}
             </div>
           )}
+          <p className="compte"><button className="lien" onClick={() => setSuppression(true)}>Supprimer mon compte</button></p>
         </main>
       )}
+
+      {suppression && <SupprimerCompte surFermer={() => setSuppression(false)}
+        surSuppression={surSortie} surExpiration={surExpiration} />}
 
       <div role="status">
         {confirmation && (

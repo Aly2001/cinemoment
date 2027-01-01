@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.main import app as api
 
 ESSAIS_PAR_MINUTE = 30
+ROUTES_LIMITEES = ("/api/connexion", "/api/inscription", "/api/compte/suppression")
 essais = deque()
 
 site = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -14,7 +15,7 @@ site = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 @site.middleware("http")
 async def limiter_les_essais(requete: Request, suite):
     # Le hachage Argon2 coûte cher : on limite les connexions et inscriptions.
-    if requete.method == "POST" and requete.url.path in ("/api/connexion", "/api/inscription"):
+    if requete.method == "POST" and requete.url.path in ROUTES_LIMITEES:
         maintenant = time.monotonic()
         while essais and maintenant - essais[0] > 60:
             essais.popleft()

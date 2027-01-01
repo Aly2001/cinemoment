@@ -3,6 +3,9 @@
 Application web de recommandation de films, du calcul mathématique jusqu'au site.
 Tu notes quelques films, et le site te propose les dix suivants.
 
+**👉 Essayer le site : [cinemoment-1.onrender.com](https://cinemoment-1.onrender.com)**
+(hébergement gratuit : le premier chargement peut prendre une minute)
+
 Projet de Master 2 (EILCO, Calais), par [Aly Keita](https://alykeita.com).
 
 ![Page d'accueil de CinéMoment](docs/accueil.jpg)

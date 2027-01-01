@@ -107,6 +107,25 @@ def se_deconnecter(reponse: Response, session: str | None = Cookie(None)):
                           (empreinte(session or ""),))
     reponse.delete_cookie("session", httponly=True, secure=True, samesite="lax")
 
+class Suppression(BaseModel):
+    mot_de_passe: str = Field(max_length=128)
+
+@app.post("/compte/suppression", status_code=204)
+def supprimer_compte(demande: Suppression, reponse: Response,
+                     compte: dict = Depends(qui_suis_je)):
+    with connecter() as connexion:
+        hache = connexion.execute(
+            "SELECT mot_de_passe_hache FROM utilisateurs WHERE id = %s",
+            (compte["id"],)).fetchone()["mot_de_passe_hache"]
+    try:
+        hacheur.verify(hache, demande.mot_de_passe)
+    except (VerifyMismatchError, InvalidHashError):
+        raise HTTPException(403, "Mot de passe incorrect")
+    # Les notes et les sessions partent avec le compte (ON DELETE CASCADE).
+    with connecter() as connexion:
+        connexion.execute("DELETE FROM utilisateurs WHERE id = %s", (compte["id"],))
+    reponse.delete_cookie("session", httponly=True, secure=True, samesite="lax")
+
 # "inconnu" : note donnée à l'inscription, sans contexte ni date.
 Contexte = Literal["seul", "couple", "famille", "amis", "inconnu"]
 
