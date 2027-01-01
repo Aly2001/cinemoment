@@ -286,6 +286,7 @@ def essayer(demande: Essai):
 
 @app.get("/recommandations")
 def lister_recommandations(jour: int = Query(ge=0, le=6),
+                           avec: Literal["seul", "couple", "famille", "amis"] | None = None,
                            compte: dict = Depends(qui_suis_je)):
     try:
         modele = charger_modele()
@@ -293,9 +294,9 @@ def lister_recommandations(jour: int = Query(ge=0, le=6),
         raise HTTPException(503, "Lance d'abord modeles/ncf.py et modeles/genres.py")
     with connecter() as connexion:
         notes = connexion.execute(
-            "SELECT film_id, vu_le, note FROM notes WHERE utilisateur_id = %s",
+            "SELECT film_id, contexte, note FROM notes WHERE utilisateur_id = %s",
             (compte["id"],)).fetchall()
-        resultat = recommander(modele, notes, jour)
+        resultat = recommander(modele, notes, jour, avec=avec)
         fiches = {f["id"]: f for f in connexion.execute(
             "SELECT * FROM films WHERE id = ANY(%s)",
             ([f["id"] for f in resultat["films"]],)).fetchall()}

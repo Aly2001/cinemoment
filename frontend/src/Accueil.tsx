@@ -41,7 +41,7 @@ export function Accueil({ films, surEntrer }: {
             </li>
             <li>
               <h3>Tu reçois dix films</h3>
-              <p>Chacun avec la note que tu lui donnerais, selon le calcul. La liste change à chaque nouvelle note.</p>
+              <p>Dis avec qui tu regardes ce soir : seul, en couple, en famille ou entre amis. La liste s'adapte à tes notes dans cette situation.</p>
             </li>
           </ol>
         </section>

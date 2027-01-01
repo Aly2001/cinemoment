@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { nomContexte, type ContexteNote, type MaNote } from './Notation'
+import { CONTEXTES, nomContexte, type Contexte, type ContexteNote, type MaNote } from './Notation'
 import { titreLisible, Vignette, type Film } from './Vignette'
 
 type Conseils = {
   mu: number; b_personne: number; b_jour: number
-  // `gouts` n'existe qu'à partir du modèle n° 2.
-  films: (Film & { b_film: number; gouts?: number; prevue: number })[]
+  films: (Film & { b_film: number; gouts: number; situation: number; prevue: number })[]
 }
 
-const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 const decimales = (n: number, chiffres = 2) => n.toFixed(chiffres).replace('.', ',')
 const signe = (n: number, chiffres = 2) => `${n < 0 ? '−' : '+'} ${decimales(Math.abs(n), chiffres)}`
 
@@ -23,18 +21,20 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
   surExpiration: () => void
 }) {
   // En JavaScript, dimanche vaut 0 ; dans le tenseur, lundi vaut 0.
-  const [jour, setJour] = useState((new Date().getDay() + 6) % 7)
+  const jour = (new Date().getDay() + 6) % 7
+  // null : la personne n'a pas dit avec qui elle regarde.
+  const [avec, setAvec] = useState<Contexte | null>(null)
   const [conseils, setConseils] = useState<Conseils | null>(null)
   const [erreur, setErreur] = useState('')
 
-  // On recalcule quand le jour change ou quand une note est ajoutée, modifiée ou retirée.
+  // On recalcule quand la situation change ou quand une note est ajoutée, modifiée ou retirée.
   useEffect(() => {
     let actuel = true
-    fetch(`/api/recommandations?jour=${jour}`)
+    fetch(`/api/recommandations?jour=${jour}${avec ? `&avec=${avec}` : ''}`)
       .then(async (r) => {
         if (!actuel) return
         if (r.status === 401) return surExpiration()
-        if (r.status === 503) return setErreur("Le modèle n'est pas encore calculé. Lance modeles/exporter_biais.py.")
+        if (r.status === 503) return setErreur("Le modèle n'est pas encore calculé. Lance modeles/ncf.py.")
         if (!r.ok) return setErreur('Les conseils sont indisponibles. Réessaie dans un instant.')
         const resultat = await r.json()
         if (!actuel) return
@@ -43,10 +43,10 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
       })
       .catch(() => { if (actuel) setErreur('Le serveur ne répond pas. Réessaie dans un instant.') })
     return () => { actuel = false }
-  }, [jour, notes, surExpiration])
+  }, [jour, avec, notes, surExpiration])
 
   const premier = conseils?.films[0]
-  const personnel = premier?.gouts !== undefined
+  const notesIci = notes.filter((n) => n.contexte === avec).length
 
   return (
     <main>
@@ -59,11 +59,20 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
         </p>
       </section>
 
-      {conseils && !personnel && <div className="jours" role="group" aria-label="Quel jour regardes-tu ?">
-        {JOURS.map((nom, k) => (
-          <button key={nom} aria-pressed={jour === k} onClick={() => setJour(k)}>{nom}</button>
-        ))}
-      </div>}
+      {notes.length > 0 && <section className="soir" aria-labelledby="titre-soir">
+        <h2 id="titre-soir">Ce soir, je regarde</h2>
+        <div className="jours" role="group" aria-labelledby="titre-soir">
+          <button aria-pressed={avec === null} onClick={() => setAvec(null)}>Peu importe</button>
+          {(Object.keys(CONTEXTES) as Contexte[]).map((c) => (
+            <button key={c} aria-pressed={avec === c} onClick={() => setAvec(c)}>{CONTEXTES[c]}</button>
+          ))}
+        </div>
+        {avec && <p className="discret" role="status">
+          {notesIci === 0
+            ? `Tu n'as encore noté aucun film vu « ${CONTEXTES[avec].toLowerCase()} » : cette liste ne peut pas encore s'adapter. Note des films en choisissant cette situation.`
+            : `Ta liste tient compte de ${notesIci === 1 ? 'ta note' : `tes ${notesIci} notes`} « ${CONTEXTES[avec].toLowerCase()} ». Plus tu en ajoutes, plus elle s'adapte.`}
+        </p>}
+      </section>}
 
       {erreur && <p role="alert">{erreur}</p>}
       {!conseils && !erreur && <p className="discret">Calcul de tes conseils…</p>}
@@ -103,17 +112,16 @@ export function PourToi({ pseudo, notes, dernieres, surFilm, surNote, surToutesL
                 <tr><td>Moyenne de toutes les notes (μ)</td><td className="droite">{decimales(conseils.mu)}</td></tr>
                 <tr><td>Effet du film</td><td className="droite">{signe(premier.b_film)}</td></tr>
                 <tr><td>Effet de {pseudo}</td><td className="droite">{signe(conseils.b_personne)}</td></tr>
-                {premier.gouts !== undefined
-                  ? <tr><td>Accord avec tes goûts</td><td className="droite">{signe(premier.gouts)}</td></tr>
-                  : <tr><td>Effet du {JOURS[jour].toLowerCase()}</td><td className="droite">{signe(conseils.b_jour, 3)}</td></tr>}
+                <tr><td>Accord avec tes goûts</td><td className="droite">{signe(premier.gouts)}</td></tr>
+                {avec && <tr><td>Effet « {CONTEXTES[avec].toLowerCase()} »</td><td className="droite">{signe(premier.situation)}</td></tr>}
                 <tr><th scope="row">Note prévue, entre 1 et 5</th><td className="droite"><strong>{decimales(premier.prevue)}</strong></td></tr>
               </tbody>
             </table>
           </div>
           <p className="discret">
-            {personnel
-              ? 'Tes goûts sont déduits de tes notes, en te comparant à 6 040 personnes : 65 % du calcul vient de la factorisation de matrices et des genres, 35 % du réseau de neurones. Il ne tient pas encore compte du jour.'
-              : 'Modèle n° 1 : il additionne ces effets. Il classe donc les films dans le même ordre pour tout le monde.'}
+            Tes goûts sont déduits de tes notes, en te comparant à 6 040 personnes : 65 % du calcul vient de la
+            factorisation de matrices et des genres, 35 % du réseau de neurones. L'effet « avec qui » vient
+            seulement de tes propres notes.
           </p>
         </section>
       </>}
