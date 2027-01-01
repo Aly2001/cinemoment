@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChampMotDePasse } from './ChampMotDePasse'
 
 // La suppression est définitive : on redemande le mot de passe.
 export function SupprimerCompte({ surFermer, surSuppression, surExpiration }: {
@@ -40,9 +41,7 @@ export function SupprimerCompte({ surFermer, surSuppression, surExpiration }: {
           <h2 id="titre-suppression">Supprimer ton compte ?</h2>
           <p className="discret">Ton e-mail, ton pseudo et toutes tes notes seront effacés du site. On ne peut pas revenir en arrière.</p>
         </div>
-        <label>Ton mot de passe
-          <input name="mot_de_passe" type="password" autoComplete="current-password" required maxLength={128} />
-        </label>
+        <ChampMotDePasse nom="mot_de_passe" titre="Ton mot de passe" />
         {erreur && <p role="alert">{erreur}</p>}
         <div className="actions">
           <button className="danger" disabled={envoi}>Supprimer définitivement</button>

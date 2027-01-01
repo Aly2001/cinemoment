@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChampMotDePasse } from './ChampMotDePasse'
 import { Mur } from './Mur'
 import type { Film } from './Vignette'
 
@@ -48,13 +49,8 @@ export function NouveauMotDePasse({ films, jeton, surFin }: {
           </>
         ) : (
           <>
-            <label>Nouveau mot de passe
-              <input name="mot_de_passe" type="password" autoComplete="new-password" required minLength={8} maxLength={128} />
-            </label>
-            <small>8 caractères minimum</small>
-            <label>Écris-le une deuxième fois
-              <input name="confirmation" type="password" autoComplete="new-password" required maxLength={128} />
-            </label>
+            <ChampMotDePasse nom="mot_de_passe" titre="Nouveau mot de passe" nouveau minimum={8} aide="8 caractères minimum" />
+            <ChampMotDePasse nom="confirmation" titre="Écris-le une deuxième fois" nouveau />
             {erreur && <p role="alert">{erreur}</p>}
             <button disabled={envoi}>{envoi ? 'Un instant…' : 'Changer mon mot de passe'}</button>
             <button type="button" className="lien" onClick={surFin}>Retour à la connexion</button>

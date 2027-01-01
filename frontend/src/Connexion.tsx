@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChampMotDePasse } from './ChampMotDePasse'
 import { MotDePasseOublie } from './MotDePasseOublie'
 import { Mur } from './Mur'
 import type { Film } from './Vignette'
@@ -71,17 +72,9 @@ export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour 
             <input name="pseudo" autoComplete="nickname" minLength={2} maxLength={30} required />
           </label>
         )}
-        <label>Mot de passe
-          <input key={inscription ? 'nouveau' : 'actuel'} name="mot_de_passe" type="password" required maxLength={128}
-            minLength={inscription ? 8 : undefined}
-            autoComplete={inscription ? 'new-password' : 'current-password'} />
-        </label>
-        {inscription && <small>8 caractères minimum</small>}
-        {inscription && (
-          <label>Écris-le une deuxième fois
-            <input name="confirmation" type="password" autoComplete="new-password" required maxLength={128} />
-          </label>
-        )}
+        <ChampMotDePasse key={inscription ? 'nouveau' : 'actuel'} nom="mot_de_passe" titre="Mot de passe"
+          nouveau={inscription} minimum={inscription ? 8 : undefined} aide={inscription ? '8 caractères minimum' : undefined} />
+        {inscription && <ChampMotDePasse nom="confirmation" titre="Écris-le une deuxième fois" nouveau />}
         {erreur && <p role="alert">{erreur}</p>}
         <button disabled={envoi}>{envoi ? 'Un instant…' : titre}</button>
         {!inscription && <button type="button" className="lien" onClick={() => setOubli(true)}>Mot de passe oublié ?</button>}
