@@ -24,7 +24,8 @@ export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour 
   const titre = inscription ? 'Créer un compte' : 'Se connecter'
 
   async function envoyer(formulaire: FormData) {
-    const { email, pseudo, mot_de_passe } = Object.fromEntries(formulaire)
+    const { email, pseudo, mot_de_passe, confirmation } = Object.fromEntries(formulaire)
+    if (inscription && mot_de_passe !== confirmation) return setErreur('Les deux mots de passe sont différents.')
     setErreur('')
     setEnvoi(true)
     try {
@@ -67,10 +68,15 @@ export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour 
         )}
         <label>Mot de passe
           <input name="mot_de_passe" type="password" required maxLength={128}
-            minLength={inscription ? 12 : undefined}
+            minLength={inscription ? 8 : undefined}
             autoComplete={inscription ? 'new-password' : 'current-password'} />
         </label>
-        {inscription && <small>12 caractères minimum</small>}
+        {inscription && <small>8 caractères minimum</small>}
+        {inscription && (
+          <label>Écris-le une deuxième fois
+            <input name="confirmation" type="password" autoComplete="new-password" required maxLength={128} />
+          </label>
+        )}
         {erreur && <p role="alert">{erreur}</p>}
         <button disabled={envoi}>{envoi ? 'Un instant…' : titre}</button>
         {!inscription && <button type="button" className="lien" onClick={() => setOubli(true)}>Mot de passe oublié ?</button>}

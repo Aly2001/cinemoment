@@ -25,7 +25,7 @@ export function NouveauMotDePasse({ films, jeton, surFin }: {
       })
       if (reponse.ok) setFini(true)
       else if (reponse.status === 400) setErreur('Ce lien a expiré ou a déjà servi. Demandes-en un nouveau.')
-      else if (reponse.status === 422) setErreur('Choisis un mot de passe de 12 caractères minimum.')
+      else if (reponse.status === 422) setErreur('Choisis un mot de passe de 8 caractères minimum.')
       else if (reponse.status === 429) setErreur("Trop d'essais. Attends une minute.")
       else setErreur('Le serveur ne répond pas. Réessaie dans un instant.')
     } catch {
@@ -49,9 +49,9 @@ export function NouveauMotDePasse({ films, jeton, surFin }: {
         ) : (
           <>
             <label>Nouveau mot de passe
-              <input name="mot_de_passe" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
+              <input name="mot_de_passe" type="password" autoComplete="new-password" required minLength={8} maxLength={128} />
             </label>
-            <small>12 caractères minimum</small>
+            <small>8 caractères minimum</small>
             <label>Écris-le une deuxième fois
               <input name="confirmation" type="password" autoComplete="new-password" required maxLength={128} />
             </label>

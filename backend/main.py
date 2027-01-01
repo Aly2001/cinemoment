@@ -50,7 +50,7 @@ def lister_films_depart():
 class Inscription(BaseModel):
     email: EmailStr
     pseudo: str = Field(min_length=2, max_length=30)
-    mot_de_passe: str = Field(min_length=12, max_length=128)
+    mot_de_passe: str = Field(min_length=8, max_length=128)
 
 @app.post("/inscription", status_code=201)
 def inscrire(demande: Inscription):
@@ -133,7 +133,7 @@ def oublier(demande: Oubli, taches: BackgroundTasks):
 
 class NouveauMotDePasse(BaseModel):
     jeton: str = Field(max_length=100)
-    mot_de_passe: str = Field(min_length=12, max_length=128)
+    mot_de_passe: str = Field(min_length=8, max_length=128)
 
 @app.post("/mot-de-passe/nouveau", status_code=204)
 def changer_mot_de_passe(demande: NouveauMotDePasse):
