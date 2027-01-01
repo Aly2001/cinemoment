@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Accueil } from './Accueil'
 import { Catalogue } from './Catalogue'
 import { Connexion } from './Connexion'
+import { NouveauMotDePasse } from './NouveauMotDePasse'
 import type { Film } from './Vignette'
 
 type Compte = { id: number; pseudo: string; est_admin: boolean }
@@ -11,6 +12,9 @@ export default function App() {
   const [compte, setCompte] = useState<Compte | null | undefined>(undefined)
   const [films, setFilms] = useState<Film[]>([])
   const [ecran, setEcran] = useState<'accueil' | 'connexion' | 'inscription'>('accueil')
+
+  // Lien « mot de passe oublié » : .../#jeton=abc
+  const [jeton, setJeton] = useState(() => new URLSearchParams(location.hash.slice(1)).get('jeton'))
 
   function chargerCompte() {
     fetch('/api/moi')
@@ -39,6 +43,14 @@ export default function App() {
       .then(setFilms)
       .catch(() => setFilms([]))
   }, [])
+
+  if (jeton)
+    return <NouveauMotDePasse films={films} jeton={jeton} surFin={() => {
+      history.replaceState(null, '', location.pathname)
+      setJeton(null)
+      setEcran('connexion')
+      chargerCompte()
+    }} />
 
   if (compte === undefined) return null
 

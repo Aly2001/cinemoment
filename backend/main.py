@@ -4,6 +4,7 @@ from argon2 import PasswordHasher
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
+from backend.courriel import envoi_possible, envoyer_lien
 from backend.depart import FILMS_DEPART
 from backend.recommandation import charger_modele, recommander
 from pydantic import BaseModel, EmailStr, Field
@@ -12,7 +13,7 @@ from argon2.exceptions import InvalidHashError, VerifyMismatchError
 import hashlib
 from datetime import date, timedelta
 from typing import Literal
-from fastapi import Cookie, Depends, Response
+from fastapi import BackgroundTasks, Cookie, Depends, Response
 load_dotenv()
 app = FastAPI(title="CinéMoment")
 hacheur = PasswordHasher()
@@ -106,6 +107,49 @@ def se_deconnecter(reponse: Response, session: str | None = Cookie(None)):
         connexion.execute("DELETE FROM sessions WHERE jeton_hache = %s",
                           (empreinte(session or ""),))
     reponse.delete_cookie("session", httponly=True, secure=True, samesite="lax")
+
+class Oubli(BaseModel):
+    email: EmailStr
+
+@app.post("/mot-de-passe/oubli", status_code=204)
+def oublier(demande: Oubli, taches: BackgroundTasks):
+    if not envoi_possible():
+        raise HTTPException(503, "L'envoi d'e-mails n'est pas configuré")
+    jeton = secrets.token_urlsafe(32)
+    with connecter() as connexion:
+        connexion.execute("DELETE FROM reinitialisations WHERE expire_le < now()")
+        # Au plus 3 liens par heure et par compte.
+        compte = connexion.execute(
+            "SELECT id, email FROM utilisateurs u WHERE email = %s AND "
+            "(SELECT count(*) FROM reinitialisations WHERE utilisateur_id = u.id) < 3",
+            (demande.email.lower(),)).fetchone()
+        if compte:
+            connexion.execute(
+                "INSERT INTO reinitialisations VALUES (%s, %s, now() + interval '1 hour')",
+                (empreinte(jeton), compte["id"]))
+    # Envoyé après la réponse : même réponse et même délai si le compte n'existe pas.
+    if compte:
+        taches.add_task(envoyer_lien, compte["email"], jeton)
+
+class NouveauMotDePasse(BaseModel):
+    jeton: str = Field(max_length=100)
+    mot_de_passe: str = Field(min_length=12, max_length=128)
+
+@app.post("/mot-de-passe/nouveau", status_code=204)
+def changer_mot_de_passe(demande: NouveauMotDePasse):
+    with connecter() as connexion:
+        # Le lien est effacé en même temps qu'il est lu : il ne sert qu'une fois.
+        lien = connexion.execute(
+            "DELETE FROM reinitialisations WHERE jeton_hache = %s AND expire_le > now() "
+            "RETURNING utilisateur_id", (empreinte(demande.jeton),)).fetchone()
+        if lien is None:
+            raise HTTPException(400, "Ce lien a expiré ou a déjà servi")
+        numero = lien["utilisateur_id"]
+        connexion.execute("UPDATE utilisateurs SET mot_de_passe_hache = %s WHERE id = %s",
+                          (hacheur.hash(demande.mot_de_passe), numero))
+        # On déconnecte tous les appareils et on annule les autres liens.
+        connexion.execute("DELETE FROM sessions WHERE utilisateur_id = %s", (numero,))
+        connexion.execute("DELETE FROM reinitialisations WHERE utilisateur_id = %s", (numero,))
 
 class Suppression(BaseModel):
     mot_de_passe: str = Field(max_length=128)

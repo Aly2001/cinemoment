@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MotDePasseOublie } from './MotDePasseOublie'
 import { Mur } from './Mur'
 import type { Film } from './Vignette'
 
@@ -17,6 +18,7 @@ export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour 
   surRetour: () => void
 }) {
   const [inscription, setInscription] = useState(inscriptionAuDepart)
+  const [oubli, setOubli] = useState(false)
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const titre = inscription ? 'Créer un compte' : 'Se connecter'
@@ -50,7 +52,7 @@ export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour 
       <header>
         <button className="lien marque" onClick={surRetour}>CinéMoment</button>
       </header>
-      <form className="connexion" onSubmit={(e) => {
+      {oubli ? <MotDePasseOublie surRetour={() => setOubli(false)} /> : <form className="connexion" onSubmit={(e) => {
         e.preventDefault()
         envoyer(new FormData(e.currentTarget))
       }}>
@@ -71,13 +73,14 @@ export function Connexion({ films, inscriptionAuDepart, surConnexion, surRetour 
         {inscription && <small>12 caractères minimum</small>}
         {erreur && <p role="alert">{erreur}</p>}
         <button disabled={envoi}>{envoi ? 'Un instant…' : titre}</button>
+        {!inscription && <button type="button" className="lien" onClick={() => setOubli(true)}>Mot de passe oublié ?</button>}
         <button type="button" className="lien" onClick={() => {
           setInscription(!inscription)
           setErreur('')
         }}>
           {inscription ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? En créer un'}
         </button>
-      </form>
+      </form>}
     </section>
   )
 }

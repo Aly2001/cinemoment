@@ -7,7 +7,8 @@ from fastapi.staticfiles import StaticFiles
 from backend.main import app as api
 
 ESSAIS_PAR_MINUTE = 30
-ROUTES_LIMITEES = ("/api/connexion", "/api/inscription", "/api/compte/suppression")
+ROUTES_LIMITEES = ("/api/connexion", "/api/inscription", "/api/compte/suppression",
+                   "/api/mot-de-passe/oubli", "/api/mot-de-passe/nouveau")
 essais = deque()
 
 site = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
